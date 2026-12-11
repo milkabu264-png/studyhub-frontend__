@@ -1,0 +1,35 @@
+.settings-page {
+  width: 100%;
+  max-width: 760px;
+}
+
+.settings-header {
+  margin-bottom: 24px;
+}
+
+.settings-header h1 {
+  margin: 0 0 8px;
+
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.settings-header p {
+  margin: 0;
+
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 600px) {
+  .settings-header h1 {
+    font-size: 24px;
+  }
+}

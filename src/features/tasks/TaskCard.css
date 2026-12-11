@@ -1,0 +1,282 @@
+.task-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 10px 8px 10px 10px;
+
+  border-bottom: 1px solid var(--color-border);
+
+  transition: background-color 0.15s, opacity 0.15s;
+}
+
+.task-card:last-child {
+  border-bottom: none;
+}
+
+.task-card:hover {
+  background-color: #fcf7ec;
+}
+
+/* активную задачу можно взять мышкой и перетащить в костёр */
+.task-card:not(.task-card-completed):not(.task-card-failed) {
+  cursor: grab;
+}
+
+.task-card-dragging {
+  opacity: 0.35;
+}
+
+/* просроченная задача — с тёплой полоской слева */
+.task-card-overdue {
+  box-shadow: inset 3px 0 0 var(--color-danger);
+  background-color: #fdf3ef;
+}
+
+/* ручка ⠿ — за неё задачу тянут пальцем на телефоне */
+.task-card-handle {
+  flex-shrink: 0;
+
+  color: #b9b1a2;
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+
+  /* на сенсорном экране палец на ручке двигает бревно, а не страницу */
+  touch-action: none;
+}
+
+.task-card-completed .task-card-handle,
+.task-card-failed .task-card-handle {
+  visibility: hidden;
+}
+
+/* квадратик «Выполнено» */
+.task-card-checkbox {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+
+  width: 20px;
+  height: 20px;
+  padding: 0;
+
+  border: 1.5px solid #cdc4b2;
+  border-radius: 6px;
+  background-color: white;
+
+  color: white;
+  cursor: pointer;
+
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.task-card-checkbox-active:hover {
+  border-color: var(--color-olive);
+  background-color: var(--color-sage);
+}
+
+.task-card-checkbox:disabled {
+  cursor: default;
+}
+
+.task-card-checkbox-completed {
+  border-color: var(--color-olive);
+  background-color: var(--color-olive);
+}
+
+.task-card-checkbox-failed {
+  border-color: #c9bfae;
+  background-color: #e4ddcf;
+  color: #7d7466;
+}
+
+.task-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-card h3 {
+  margin: 0;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-card-completed h3 {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.task-card-failed h3 {
+  color: var(--color-muted);
+}
+
+.task-card-meta {
+  margin: 3px 0 0;
+
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.task-card-reward {
+  color: #a08f74;
+}
+
+.task-deadline {
+  color: var(--color-muted);
+}
+
+.task-deadline-overdue {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* метка статуса у отмеченной задачи */
+.task-card-status {
+  flex-shrink: 0;
+
+  min-width: 28px;
+  padding: 3px 9px;
+
+  border-radius: 999px;
+
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.task-card-status-completed {
+  background-color: var(--color-sage);
+  color: #4d6a3a;
+}
+
+.task-card-status-failed {
+  background-color: #f1ebe0;
+  color: #7d7466;
+}
+
+/* меню «⋯» */
+.task-card-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.task-card-menu-button {
+  width: 28px;
+  height: 28px;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.task-card-menu-button:hover {
+  background-color: #f1ebdd;
+}
+
+.task-card-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 170px;
+  padding: 6px;
+
+  background-color: white;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(60, 50, 30, 0.14);
+}
+
+.task-card-menu-list button {
+  padding: 8px 10px;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-card-menu-list button:hover {
+  background-color: var(--color-surface-muted);
+}
+
+.task-card-menu-danger {
+  color: var(--color-danger);
+}
+
+/* «бревно», которое тянут за курсором (создаётся в logDrag.ts) */
+.log-ghost {
+  position: fixed;
+  z-index: 3000;
+
+  display: flex;
+  align-items: center;
+
+  max-width: 240px;
+  height: 34px;
+  padding: 0 16px 0 12px;
+
+  border-radius: 17px 8px 8px 17px;
+  background:
+    radial-gradient(circle at 14px 50%, #e8c896 0 7px, #b9864f 8px 10px, transparent 11px),
+    repeating-linear-gradient(0deg, #8b5a36 0 3px, #7a4d2d 3px 6px);
+  box-shadow: 0 8px 20px rgba(60, 35, 15, 0.35);
+
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff7ea;
+
+  pointer-events: none;
+  transform-origin: center;
+}
+
+.log-ghost span {
+  padding-left: 22px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* пока тянем бревно — курсор «рука» везде и без выделения текста */
+body.is-dragging-log,
+body.is-dragging-log * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+@media (max-width: 600px) {
+  .task-card {
+    gap: 10px;
+  }
+
+  .task-card-reward {
+    display: none;
+  }
+}
+
+.task-card-description {
+  margin: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-muted);
+}

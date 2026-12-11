@@ -1,0 +1,219 @@
+.navbar {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 32px;
+
+  background: linear-gradient(180deg, #6e7b57 0%, var(--color-olive-dark) 100%);
+  border-bottom: 3px solid #4f5a3d;
+}
+
+.navbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: white;
+}
+
+.navbar-logo-mark {
+  display: grid;
+  place-items: center;
+
+  width: 32px;
+  height: 32px;
+
+  border-radius: 9px;
+  background-color: var(--color-surface);
+  color: var(--color-accent);
+}
+
+.navbar-links {
+  position: absolute;
+
+  left: 50%;
+  transform: translateX(-50%);
+
+  display: flex;
+  gap: 4px;
+
+  padding: 4px;
+
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.navbar-links a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 7px 14px;
+
+  border-radius: 9px;
+
+  color: rgba(255, 251, 243, 0.88);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.navbar-links a:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+
+/* NavLink сам добавляет класс active текущей странице */
+.navbar-links a.active {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.navbar-links a.active svg {
+  color: var(--color-accent);
+}
+
+/* на узком экране меню переезжает под логотип и прокручивается */
+@media (max-width: 900px) {
+  .navbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+
+    padding: 10px 16px;
+  }
+
+  .navbar-links {
+    position: static;
+    transform: none;
+
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* справа: таймер фокуса и имя пользователя */
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin-left: auto;
+}
+
+.navbar-focus {
+  padding: 5px 12px;
+
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+
+  font-size: 13px;
+  font-weight: 700;
+  color: white;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.navbar-focus:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 4px 12px 4px 4px;
+
+  border-radius: 999px;
+
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  text-decoration: none;
+}
+
+.navbar-user:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.navbar-user-avatar {
+  display: grid;
+  place-items: center;
+
+  width: 28px;
+  height: 28px;
+
+  border-radius: 50%;
+  background-color: var(--color-surface);
+
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* на телефоне — в правом верхнем углу, рядом с логотипом */
+@media (max-width: 900px) {
+  .navbar-right {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .navbar-user {
+    padding-right: 4px;
+    font-size: 0;
+  }
+}
+
+@media (min-width: 901px) {
+  .navbar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 32px;
+    padding: 24px 16px;
+    border: 0;
+  }
+
+  .navbar-links {
+    position: static;
+    transform: none;
+    flex-direction: column;
+    background: transparent;
+    padding: 0;
+  }
+
+  .navbar-links a { padding: 12px; }
+
+  .navbar-right {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: auto 0 0;
+  }
+
+  .navbar-user { max-width: 100%; overflow-wrap: anywhere; }
+  .navbar-user-avatar { flex-shrink: 0; }
+}
+
+@media (max-width: 480px) {
+  .navbar-links { flex-wrap: wrap; }
+  .navbar-links a { gap: 4px; padding: 6px 7px; font-size: 12px; }
+}

@@ -1,0 +1,15 @@
+/* «Удалить аккаунт» — спокойная текстовая кнопка, чтобы не нажать её случайно */
+.account-delete-button {
+  padding: 10px 4px;
+
+  border: none;
+  background: none;
+
+  font-weight: 600;
+  color: var(--color-danger);
+  cursor: pointer;
+}
+
+.account-delete-button:hover {
+  text-decoration: underline;
+}
