@@ -1,6 +1,8 @@
 import { USE_LOCAL_DATA } from "../../services/apiMode";
 import type { FinishFocusRequest, FocusSession } from "../../types/focus";
 
+import type { FocusSummary } from "./FocusContext";
+
 export function getFocusedMs(session: FocusSession, serverNow: number): number {
   const runningMs = session.runningSince ? Math.max(0, serverNow - Date.parse(session.runningSince)) : 0;
   return Math.min(session.plannedSeconds * 1000, session.focusedMs + runningMs);
@@ -25,6 +27,7 @@ export function formatDuration(seconds: number): string {
 
 interface PendingFinish extends FinishFocusRequest {
   sessionId: number;
+  summary?: FocusSummary;
 }
 
 const pendingPrefix = USE_LOCAL_DATA ? "studyhub-local-focus-pending" : "studyhub-focus-pending";

@@ -1,10 +1,18 @@
 import { useState, type FormEvent } from "react";
 
 import useFocus from "./useFocus";
+import type { FocusSaveStatus } from "./FocusContext";
 import useConfirm from "../../components/ConfirmDialog/useConfirm";
 import { formatClock, formatDuration } from "./focusUtils";
 
 import "./FocusPanel.css";
+
+const SAVE_MESSAGES: Record<FocusSaveStatus, string> = {
+  saving: "Сохраняем сессию…",
+  pending: "Ожидает подключения. Сессия отправится автоматически.",
+  saved: "Сессия сохранена.",
+  failed: "Не удалось сохранить сессию.",
+};
 
 export default function FocusPanel() {
   const focus = useFocus();
@@ -34,6 +42,12 @@ export default function FocusPanel() {
     }
   }
 
+  const saveNotice = focus.saveStatus && (
+    <p className={focus.saveStatus === "failed" ? "focus-error" : "focus-caption"} role="status">
+      {focus.saveError ?? SAVE_MESSAGES[focus.saveStatus]}
+    </p>
+  );
+
   // ---------- итог сессии ----------
 
   if (focus.phase === "finished" && focus.summary) {
@@ -48,6 +62,7 @@ export default function FocusPanel() {
           {!isCompleted && ` из ${formatDuration(focus.summary.plannedSeconds)}`}.
         </p>
 
+        {saveNotice}
         {isCompleted && focus.soundBlocked && (
           <p className="focus-sound-hint">
             Разрешите звук для этого сайта
@@ -105,6 +120,7 @@ export default function FocusPanel() {
   return (
     <form className="focus-panel" onSubmit={handleStart} noValidate>
       <p className="focus-question">На сколько сосредоточиться?</p>
+      {saveNotice}
 
       <div className="focus-inputs">
         <label>
@@ -148,7 +164,7 @@ export default function FocusPanel() {
         Старт
       </button>
 
-      <p className="focus-note">От 1 минуты до 12 часов. Время фокуса попадёт в статистику.</p>
+      <p className="focus-note">От 1 минуты до 12 часов. После сохранения время фокуса появится в статистике.</p>
     </form>
   );
 }

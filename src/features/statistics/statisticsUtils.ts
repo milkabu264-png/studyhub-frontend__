@@ -1,6 +1,6 @@
 import type { Task } from "../../types/task";
 import { POINTS_BY_DIFFICULTY } from "../../types/task";
-import type { FocusSession } from "../../types/focus";
+import type { FocusHistoryEntry, FocusPause } from "../../types/focus";
 import type { DateRange, Statistics, StatisticsPeriod } from "../../types/statistics";
 import { addDays, parseDate, toDateString } from "../tasks/taskUtils";
 
@@ -14,9 +14,25 @@ export const PERIOD_LABELS: Record<StatisticsPeriod, string> = {
 
 const PERIOD_DAYS = { day: 1, week: 7, month: 30 };
 
+
+function activeIntervals(start: number, end: number, pauses: FocusPause[]): [number, number][] | null {
+  const gaps = pauses.map((pause): [number, number] => [
+    Date.parse(pause?.pausedAt ?? ""), pause?.resumedAt === null ? end : Date.parse(pause?.resumedAt ?? ""),
+  ]).sort(([a], [b]) => a - b);
+  const intervals: [number, number][] = [];
+  let cursor = start;
+  for (const [pausedAt, resumedAt] of gaps) {
+    if (!(cursor <= pausedAt && pausedAt <= resumedAt && resumedAt <= end)) return null;
+    intervals.push([cursor, pausedAt]);
+    cursor = resumedAt;
+  }
+  intervals.push([cursor, end]);
+  return intervals;
+}
+
 export function calculateStatistics(
   tasks: Task[],
-  focusSessions: FocusSession[],
+  focusSessions: FocusHistoryEntry[] | null,
   period: StatisticsPeriod,
   selectedRange: DateRange,
   now = new Date(),
@@ -54,17 +70,49 @@ export function calculateStatistics(
   const from = range.from ? parseDate(range.from).getTime() : -Infinity;
   const until = parseDate(addDays(range.to, 1)).getTime();
   let focusedMs = 0;
-  for (const session of focusSessions) {
+  let focusAvailable = focusSessions !== null;
+  for (const session of focusSessions ?? []) {
     if (session.status === "active") continue;
-    for (const segment of session.segments) {
-      const start = Date.parse(segment.startedAt);
-      const end = Date.parse(segment.endedAt);
-      focusedMs += Math.max(0, Math.min(end, until) - Math.max(start, from));
-      const day = toDateString(new Date(start));
-      if (inPeriod(day) && day < firstActivity) firstActivity = day;
+    if (session.status !== "completed" && session.status !== "interrupted") {
+      focusAvailable = false;
+      continue;
+    }
+
+    const start = Date.parse(session.startedAt ?? "");
+    const end = Date.parse(session.endedAt ?? "");
+    const reported = session.focusedMs ?? (session.focusedSeconds ?? NaN) * 1000;
+    let intervals: [number, number][] | null = null;
+    if (Array.isArray(session.segments) && session.segments.length > 0) {
+      const segments = session.segments.map((segment): [number, number] => [
+        Date.parse(segment?.startedAt ?? ""), Date.parse(segment?.endedAt ?? ""),
+      ]);
+      if (segments.every(([from, to]) => from <= to)) intervals = segments;
+    } else if (Array.isArray(session.pauses) && start <= end) {
+      // Older records may have a total duration but no pause history.
+      if (session.pauses.length > 0 || !Number.isFinite(reported) || Math.abs(end - start - reported) < 1000) {
+        intervals = activeIntervals(start, end, session.pauses);
+      }
+    }
+
+    if (intervals) {
+      for (const [intervalStart, intervalEnd] of intervals) {
+        const overlap = Math.min(intervalEnd, until) - Math.max(intervalStart, from);
+        if (overlap <= 0) continue;
+        focusedMs += overlap;
+        const day = toDateString(new Date(intervalStart));
+        if (day < firstActivity) firstActivity = day;
+      }
+    } else if (Number.isFinite(reported) && reported >= 0 && Number.isFinite(end)) {
+      if (end >= from && end < until) {
+        focusedMs += reported;
+        const day = toDateString(new Date(end));
+        if (day < firstActivity) firstActivity = day;
+      }
+    } else {
+      focusAvailable = false;
     }
   }
-  const focusSeconds = Math.floor(focusedMs / 1000);
+  const focusSeconds = focusAvailable ? Math.floor(focusedMs / 1000) : null;
 
   return {
     points, totalPoints, completed, failed, byDifficulty, focusSeconds,

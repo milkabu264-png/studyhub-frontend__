@@ -7,7 +7,6 @@ import {
   DIFFICULTY_LABELS,
   STATUS_LABELS,
   getDayProgress,
-  getVisibleTasks,
   hasActiveFilters,
   plural,
 } from "./taskUtils";
@@ -15,9 +14,11 @@ import type { TaskFilters, TaskRange, TaskSort } from "./taskUtils";
 import "./TaskList.css";
 
 interface TaskListProps {
-  //все задачи пользователя — список сам выбирает нужные по дню и фильтрам
   tasks: Task[];
+  visibleTasks: Task[];
   selectedDate: string;
+  filters: TaskFilters;
+  onFiltersChange: (filters: TaskFilters) => void;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -37,7 +38,10 @@ const RANGES: { range: TaskRange; label: string }[] = [
 
 export default function TaskList({
   tasks,
+  visibleTasks,
   selectedDate,
+  filters,
+  onFiltersChange,
   isLoading = false,
   error = null,
   onRetry,
@@ -47,10 +51,8 @@ export default function TaskList({
   onEdit,
   onDelete,
 }: TaskListProps) {
-  const [filters, setFilters] = useState<TaskFilters>(DEFAULT_FILTERS);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
-  const visibleTasks = getVisibleTasks(tasks, selectedDate, filters);
   const progress = getDayProgress(tasks, selectedDate);
 
   //сколько дополнительных фильтров включено — число на кнопке «Фильтры»
@@ -58,7 +60,7 @@ export default function TaskList({
     Number(filters.status !== "all") + Number(filters.difficulty !== "all") + Number(filters.sort !== "default");
 
   function setFilter<K extends keyof TaskFilters>(key: K, value: TaskFilters[K]) {
-    setFilters({ ...filters, [key]: value });
+    onFiltersChange({ ...filters, [key]: value });
   }
 
   function getEmptyText(): string {
@@ -142,7 +144,7 @@ export default function TaskList({
           <button
             type="button"
             className="task-filters-reset"
-            onClick={() => setFilters(DEFAULT_FILTERS)}
+            onClick={() => onFiltersChange(DEFAULT_FILTERS)}
           >
             Сбросить
           </button>

@@ -4,11 +4,25 @@ import useToast from "../../components/Toast/useToast";
 import { finishFocusSession, getActiveFocusSession, setFocusPaused, startFocusSession } from "../../services/focusApi";
 import { ApiRequestError, getErrorMessage, getToken } from "../../services/api";
 import { FOCUS_MAX_SECONDS, FOCUS_MIN_SECONDS, type FocusEndStatus, type FocusSession } from "../../types/focus";
-import { FocusContext, type FocusSummary } from "./FocusContext";
+import { FocusContext, type FocusSaveStatus, type FocusSummary } from "./FocusContext";
 import { getFocusedMs, readPending, writePending } from "./focusUtils";
 import { playChime, unlockSound } from "./sound";
 
 const TICK_MS = 250;
+
+function sessionSummary(session: FocusSession): FocusSummary {
+  return {
+    sessionId: session.id,
+    status: session.status === "completed" ? "completed" : "interrupted",
+    plannedSeconds: session.plannedSeconds,
+    focusedSeconds: Math.floor(session.focusedMs / 1000),
+  };
+}
+
+function canRetry(error: unknown): boolean {
+  return !(error instanceof ApiRequestError) || error.status === 0 || error.status >= 500
+    || [401, 408, 429].includes(error.status) || error.message === "Время ещё не вышло";
+}
 
 export default function FocusProvider({ children }: { children: ReactNode }) {
   const userId = useAuth().user!.id;
@@ -16,29 +30,45 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<FocusSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [summary, setSummary] = useState<FocusSummary | null>(null);
+  const [restoredPending] = useState(() => readPending(userId));
+  const [summary, setSummary] = useState<FocusSummary | null>(restoredPending?.summary ?? null);
+  const [saveStatus, setSaveStatus] = useState<FocusSaveStatus | null>(restoredPending ? "pending" : null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [timeOffset, setTimeOffset] = useState(0);
   const mutating = useRef(false);
   const syncInFlight = useRef<Promise<boolean> | null>(null);
-  const pendingInMemory = useRef<ReturnType<typeof readPending>>(null);
+  const pendingInMemory = useRef(restoredPending);
 
   const syncPending = useCallback(async () => {
     if (syncInFlight.current) return syncInFlight.current;
     const pending = pendingInMemory.current ?? readPending(userId);
     if (!pending) return true;
+    const token = getToken();
     const request = (async () => {
+      let saved: FocusSession;
       try {
-        await finishFocusSession(pending.sessionId, { status: pending.status, endedAt: pending.endedAt });
+        saved = await finishFocusSession(pending.sessionId, { status: pending.status, endedAt: pending.endedAt });
       } catch (e) {
-        if (!(e instanceof ApiRequestError) || ![404, 409].includes(e.status)) return false;
-        if (e.message === "Время ещё не вышло") return false;
-        if (e.status === 409) showToast(e.message, "error");
+        if (getToken() !== token) return false;
+        if (canRetry(e)) {
+          setSaveStatus("pending");
+          return false;
+        }
+        pendingInMemory.current = null;
+        if (readPending(userId)?.sessionId === pending.sessionId) writePending(userId, null);
+        setSaveStatus("failed");
+        setSaveError(getErrorMessage(e, "Не удалось сохранить сессию"));
+        return true;
       }
+      if (getToken() !== token) return false;
       pendingInMemory.current = null;
       if (readPending(userId)?.sessionId === pending.sessionId) writePending(userId, null);
+      setSummary((current) => current?.sessionId === saved.id ? sessionSummary(saved) : current);
+      setSaveStatus("saved");
+      setSaveError(null);
       window.dispatchEvent(new Event("studyhub:focus-saved"));
       return true;
     })();
@@ -48,7 +78,7 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
     } finally {
       syncInFlight.current = null;
     }
-  }, [showToast, userId]);
+  }, [userId]);
 
   const applyActive = useCallback((next: FocusSession | undefined) => {
     if (next) setTimeOffset(Date.parse(next.serverTime) - Date.now());
@@ -109,13 +139,16 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
     const serverNow = Date.now() + timeOffset;
     const focusedMs = getFocusedMs(session, serverNow);
     const status = focusedMs >= session.plannedSeconds * 1000 ? "completed" : requestedStatus;
-    const pending = { sessionId: session.id, status, endedAt: new Date(serverNow).toISOString() };
+    const result = { sessionId: session.id, status, plannedSeconds: session.plannedSeconds, focusedSeconds: Math.floor(focusedMs / 1000) };
+    const pending = { sessionId: session.id, status, endedAt: new Date(serverNow).toISOString(), summary: result };
     pendingInMemory.current = pending;
     writePending(userId, pending);
-    showSummary({ status, plannedSeconds: session.plannedSeconds, focusedSeconds: Math.floor(focusedMs / 1000) });
+    setSaveStatus("saving");
+    setSaveError(null);
+    showSummary(result);
     mutating.current = false;
-    if (!(await syncPending())) showToast("Итог сессии будет отправлен при подключении", "info");
-  }, [session, showSummary, showToast, syncPending, timeOffset, userId]);
+    await syncPending();
+  }, [session, showSummary, syncPending, timeOffset, userId]);
 
   const remainingMs = session ? session.plannedSeconds * 1000 - getFocusedMs(session, now + timeOffset) : 0;
   useEffect(() => {
@@ -143,6 +176,8 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
       applyActive(await startFocusSession(seconds));
       setError(null);
       setSummary(null);
+      setSaveStatus(null);
+      setSaveError(null);
       setSoundBlocked(false);
       return true;
     } catch (e) {
@@ -165,8 +200,14 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const next = await setFocusPaused(session.id, paused);
-      if (next.status === "active") applyActive(next);
-      else showSummary({ status: next.status, plannedSeconds: next.plannedSeconds, focusedSeconds: next.focusedSeconds });
+      if (next.status === "active") {
+        applyActive(next);
+      } else {
+        showSummary(sessionSummary(next));
+        setSaveStatus("saved");
+        setSaveError(null);
+        window.dispatchEvent(new Event("studyhub:focus-saved"));
+      }
     } catch (e) {
       setError(getErrorMessage(e, paused
         ? "Не удалось поставить на паузу. Попробуйте ещё раз"
@@ -183,11 +224,15 @@ export default function FocusProvider({ children }: { children: ReactNode }) {
       remainingMs,
       plannedSeconds: session?.plannedSeconds ?? summary?.plannedSeconds ?? 0,
       busy: busy || loading,
-      summary, error, soundBlocked, start,
+      summary, saveStatus, saveError, error, soundBlocked, start,
       pause: () => void togglePause(true),
       resume: () => void togglePause(false),
       stop: () => finish("interrupted"),
-      dismissSummary: () => { setSummary(null); setSoundBlocked(false); },
+      dismissSummary: () => {
+        setSummary(null);
+        setSaveStatus((current) => current === "saving" || current === "pending" ? current : null);
+        setSoundBlocked(false);
+      },
       clearError: () => setError(null),
     }}>
       {children}

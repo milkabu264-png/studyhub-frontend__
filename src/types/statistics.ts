@@ -10,7 +10,7 @@ export interface DateRange {
 export interface Statistics {
   points: number;
   totalPoints: number;
-  focusSeconds: number;
+  focusSeconds: number | null;
   completed: number;
   failed: number;
   byDifficulty: Record<TaskDifficulty, number>;

@@ -26,13 +26,16 @@ function StatisticsPage() {
     setRange,
     rangeError,
     isLoading,
+    isFocusLoading,
     error,
     reloadStatistics,
+    reloadFocus,
   } = useStatistics();
 
-  //за выбранный период нет ни выполненных задач, ни фокуса
-  const isEmpty =
-    statistics.completed + statistics.failed === 0 && statistics.focusSeconds === 0;
+  const isEmpty = statistics.completed + statistics.failed === 0 && statistics.focusSeconds === 0;
+  const focusUnavailable = !isFocusLoading && statistics.focusSeconds === null;
+  const focusValue = isFocusLoading ? "Загружаем…"
+    : statistics.focusSeconds === null ? "Данные недоступны" : formatDuration(statistics.focusSeconds);
 
   return (
     <div className="statistics-page">
@@ -119,8 +122,9 @@ function StatisticsPage() {
 
             <StatCard
               label="Время фокуса"
-              value={formatDuration(statistics.focusSeconds)}
-              hint="без учёта пауз"
+              value={focusValue}
+              hint={statistics.focusSeconds !== null ? "без учёта пауз" : undefined}
+              onRetry={focusUnavailable ? () => void reloadFocus() : undefined}
             />
           </section>
 

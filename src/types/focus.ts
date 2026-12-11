@@ -1,5 +1,10 @@
 export type FocusSessionStatus = "active" | "completed" | "interrupted";
 
+export interface FocusPause {
+  pausedAt: string;
+  resumedAt: string | null;
+}
+
 export interface FocusSession {
   id: number;
   plannedSeconds: number;
@@ -11,7 +16,12 @@ export interface FocusSession {
   endedAt: string | null;
   serverTime: string;
   segments: { startedAt: string; endedAt: string }[];
+  pauses?: FocusPause[];
 }
+
+export type FocusHistoryEntry = Partial<Pick<FocusSession,
+  "status" | "startedAt" | "endedAt" | "focusedMs" | "focusedSeconds" | "segments" | "pauses"
+>>;
 
 export type FocusEndStatus = Exclude<FocusSessionStatus, "active">;
 

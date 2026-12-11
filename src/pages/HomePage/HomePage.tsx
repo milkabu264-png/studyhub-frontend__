@@ -9,10 +9,12 @@ import useCampfire from "../../features/campfire/useCampfire";
 import Calendar from "../../features/calendar/Calendar";
 import { flyLogToFire } from "../../features/tasks/logDrag";
 import {
+  DEFAULT_FILTERS,
   addDays,
   formatDayTitle,
   getDateLabel,
   getDayMarks,
+  getVisibleTasks,
   isPastDay,
   plural,
   todayString,
@@ -59,11 +61,19 @@ export default function HomePage() {
   const campfire = useCampfire();
 
   //выбранный в календаре день
-  const [selectedDate, setSelectedDate] = useState(todayString());
+  const [selectedDate, setSelectedDate] = useState(todayString);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [modal, setModal] = useState<ModalState>(null);
 
   const today = todayString();
   const isPast = isPastDay(selectedDate);
+  const visibleTasks = getVisibleTasks(tasks, selectedDate, filters);
+
+  function selectDate(date: string) {
+    if (date === selectedDate) return;
+    setSelectedDate(date);
+    setFilters(DEFAULT_FILTERS);
+  }
 
   //пришли из шапки по ссылке «Идёт фокус» — сразу открываем таймер
   const openFocus = (location.state as { openFocus?: boolean } | null)?.openFocus ?? false;
@@ -163,7 +173,7 @@ export default function HomePage() {
               type="button"
               className="home-day-arrow"
               aria-label="Предыдущий день"
-              onClick={() => setSelectedDate(addDays(selectedDate, -1))}
+              onClick={() => selectDate(addDays(selectedDate, -1))}
             >
               ‹
             </button>
@@ -177,13 +187,13 @@ export default function HomePage() {
               type="button"
               className="home-day-arrow"
               aria-label="Следующий день"
-              onClick={() => setSelectedDate(addDays(selectedDate, 1))}
+              onClick={() => selectDate(addDays(selectedDate, 1))}
             >
               ›
             </button>
 
             {selectedDate !== today && (
-              <button type="button" className="home-day-today" onClick={() => setSelectedDate(today)}>
+              <button type="button" className="home-day-today" onClick={() => selectDate(today)}>
                 Сегодня
               </button>
             )}
@@ -209,8 +219,11 @@ export default function HomePage() {
 
           <TaskList
             tasks={tasks}
+            visibleTasks={visibleTasks}
             key={selectedDate}
             selectedDate={selectedDate}
+            filters={filters}
+            onFiltersChange={setFilters}
             isLoading={isLoading}
             error={error}
             onRetry={() => void reloadTasks()}
@@ -232,14 +245,14 @@ export default function HomePage() {
             isLoading={campfire.isLoading}
             error={campfire.error}
             onRetry={() => void campfire.reloadCampfire()}
-            hasActiveTasks={tasks.some((task) => task.status === "active")}
+            hasActiveTasks={!isLoading && visibleTasks.some((task) => task.status === "active")}
             openFocus={openFocus}
           />
 
           <Calendar
             key={selectedDate}
             selectedDate={selectedDate}
-            onSelect={setSelectedDate}
+            onSelect={selectDate}
             marks={getDayMarks(tasks)}
           />
         </aside>
